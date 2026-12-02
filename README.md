@@ -6,7 +6,7 @@ AI 구독의 **주간 남은 사용량**을 맥 메뉴 막대와 윈도우 트�
 ![menu bar](docs/img/menubar-light.png)
 ![menu bar dark](docs/img/menubar-dark.png)
 
-<p><img src="docs/img/popup-light.png" width="300"> <img src="docs/img/popup-dark.png" width="300"></p>
+<p><img src="docs/img/popup-glass.png" width="320"> <img src="docs/img/popup-light.png" width="320"></p>
 
 📖 **[사용설명서 (한글) / User manual](docs/MANUAL.md)** · [기여하기](CONTRIBUTING.md)
 
@@ -25,6 +25,7 @@ AI 구독의 **주간 남은 사용량**을 맥 메뉴 막대와 윈도우 트�
 - **미리 각 도구에 로그인해 두어야 합니다.** 이 앱은 로그인 정보를 다루지 않고, 각 CLI 가 자기 로그인으로 답합니다.
 - 설치되지 않은 도구는 자동으로 숨기고, 확인에 실패하면 회색 「확인 불가」로 표시합니다. 설정에서 서비스별로 끌 수 있습니다.
 - 15분마다, 그리고 창을 열 때 새로고침합니다.
+- **자동 업데이트**: 새 버전이 나오면 GitHub Releases 에서 받아(받기만 하고 아무것도 보내지 않음) 팝업 위에 「새 버전 준비됨 — 다시 시작」 띠가 뜹니다. 설정에서 끌 수 있습니다.
 
 ## 설치 / Install
 

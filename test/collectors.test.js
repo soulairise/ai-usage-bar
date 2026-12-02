@@ -51,3 +51,14 @@ test('키미·오픈코드·색 단계', () => {
   const s = c.opencodeStats(JSON.stringify({ sessions: 2, steps: 4, tokens: { input: 10, output: 5, reasoning: 1 }, cost: 0.2 }));
   assert.equal(s.tokens, 16);
 });
+
+test('버전 비교·latest-mac.yml 해시 파싱', () => {
+  const { compareVersions, parseYmlHashes } = require('../src/updater');
+  assert.equal(compareVersions('0.1.2', '0.1.1'), 1);
+  assert.equal(compareVersions('v0.1.1', '0.1.1'), 0);
+  assert.equal(compareVersions('0.1.9', '0.1.10'), -1);
+  assert.equal(compareVersions('1.0', '0.9.9'), 1);
+  assert.equal(compareVersions('0.2.0-beta', '0.2.0'), -1);
+  const h = parseYmlHashes('version: 0.1.2\nfiles:\n  - url: AI-Usage-Bar-0.1.2-mac-arm64.zip\n    sha512: AAA==\n    size: 10\n  - url: AI-Usage-Bar-0.1.2-mac-x64.zip\n    sha512: BBB==\n');
+  assert.equal(h['AI-Usage-Bar-0.1.2-mac-x64.zip'], 'BBB==');
+});

@@ -110,3 +110,20 @@ window.composeWindows = async function ({ popupUrl, iconUrl }) {
   ctx.fillStyle = '#fff'; ctx.fillText('윈도우 화면 예시', 26, 28);
   return c.toDataURL('image/png');
 };
+
+// 문서용: 팝업 캡처를 배경 그림 위에 올려 유리 느낌이 보이게 한다
+window.composeWallpaper = async function ({ url }) {
+  const img = await loadImg(url), S = 2, pad = 28;
+  const w = img.width / S, h = img.height / S;
+  const c = document.createElement('canvas'); c.width = (w + pad * 2) * S; c.height = (h + pad * 2) * S;
+  const ctx = c.getContext('2d'); ctx.scale(S, S);
+  const W = w + pad * 2, H = h + pad * 2;
+  const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#3a2a6b'); g.addColorStop(.5, '#1f4e8c'); g.addColorStop(1, '#0f8b8d');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  [[.2, .25, 160, 'rgba(255,120,180,.55)'], [.85, .5, 190, 'rgba(255,190,90,.4)'], [.3, .85, 170, 'rgba(90,220,255,.45)']].forEach(([x, y, r, col]) => {
+    const rg = ctx.createRadialGradient(W * x, H * y, 0, W * x, H * y, r); rg.addColorStop(0, col); rg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+  });
+  ctx.drawImage(img, pad, pad, w, h);
+  return c.toDataURL('image/png');
+};

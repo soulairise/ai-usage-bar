@@ -3,19 +3,21 @@
 const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, nativeTheme, screen } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
+const { shell } = require('electron');
 const { COMPANIES, collectAll, findBin } = require('./collectors');
+const { createUpdater } = require('./updater');
 
 const IS_MAC = process.platform === 'darwin';
 const IS_WIN = process.platform === 'win32';
 const REFRESH_MS = 15 * 60 * 1000; // 15분마다 새로고침
-const POPUP_W = 340;
+const POPUP_W = 356; // 카드 340 + 그림자 여백
 const PROBE = process.argv.includes('--probe-log'); // 시험용: 수집 결과를 로그로
 
 const log = (...a) => console.log('[ai-usage-bar]', ...a);
 
 // ── 설정 저장(사용자 폴더의 settings.json, 바깥으로 보내지 않음) ──
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
-let settings = { enabled: {}, openAtLogin: false };
+let settings = { enabled: {}, openAtLogin: false, theme: 'glass', autoUpdate: true };
 function loadSettings() {
   try { settings = { ...settings, ...JSON.parse(fs.readFileSync(settingsFile(), 'utf8')) }; } catch { /* 처음 실행 */ }
 }
@@ -29,9 +31,10 @@ let lastRefresh = null;
 let refreshing = false;
 let tray = null, popup = null, painter = null;
 let lastHide = 0;
+let updater = null;
 
 const installedMap = () => Object.fromEntries(COMPANIES.map((c) => [c.id, Boolean(findBin(c.bin))]));
-const publicState = () => ({ items, lastRefresh, refreshing, settings, installed: installedMap(), platform: process.platform, companies: COMPANIES.map((c) => ({ id: c.id, name: c.name, logo: c.logo })) });
+const publicState = () => ({ version: app.getVersion(), update: updater ? updater.getState() : { status: 'none' }, items, lastRefresh, refreshing, settings, installed: installedMap(), platform: process.platform, companies: COMPANIES.map((c) => ({ id: c.id, name: c.name, logo: c.logo })) });
 const broadcast = () => { if (popup && !popup.isDestroyed()) popup.webContents.send('state', publicState()); };
 
 async function refresh() {
@@ -93,8 +96,8 @@ async function updateTray() {
 function createPopup() {
   popup = new BrowserWindow({
     width: POPUP_W, height: 200, show: false, frame: false, transparent: true, resizable: false, movable: false,
-    minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, hasShadow: true,
-    ...(IS_MAC ? { vibrancy: 'popover', visualEffectState: 'active' } : {}),
+    minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, hasShadow: false, // 그림자는 CSS 로
+    ...(IS_MAC ? { vibrancy: settings.theme === 'system' ? 'popover' : 'hud', visualEffectState: 'active' } : {}),
     ...(IS_WIN ? { backgroundMaterial: 'acrylic' } : {}),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false },
   });
@@ -133,6 +136,14 @@ ipcMain.handle('state', () => publicState());
 ipcMain.handle('refresh', () => { refresh(); });
 ipcMain.handle('set-enabled', (_e, id, on) => { settings.enabled[id] = on; saveSettings(); refresh(); });
 ipcMain.handle('set-login', (_e, on) => { settings.openAtLogin = on; saveSettings(); app.setLoginItemSettings({ openAtLogin: on }); });
+ipcMain.handle('set-theme', (_e, t) => {
+  settings.theme = t === 'system' ? 'system' : 'glass'; saveSettings();
+  if (IS_MAC) popup.setVibrancy(settings.theme === 'system' ? 'popover' : 'hud');
+  broadcast();
+});
+ipcMain.handle('set-autoupdate', (_e, on) => { settings.autoUpdate = on; saveSettings(); });
+ipcMain.handle('check-update', () => updater.check({ manual: true }));
+ipcMain.handle('install-update', () => updater.install());
 ipcMain.handle('quit', () => app.quit());
 ipcMain.on('resize', (_e, h) => {
   if (!popup || popup.isDestroyed()) return;
@@ -157,21 +168,26 @@ async function runShots(dir) {
   saveUrl(dir, 'tray-windows-32.png', icon.url);
   popup.setOpacity(1);
   const grab = async (view) => {
+    broadcast();
     await popup.webContents.executeJavaScript(`(document.querySelector('#btn-settings').textContent.includes('돌아가기') === ${view === 'list'}) && document.querySelector('#btn-settings').click()`);
     await sleep(700);
-    // 문서용: 배경이 비치지 않으니(진동 효과는 캡처에 안 잡힘) 불투명 색으로 바꿔 실제 모습에 가깝게
-    await popup.webContents.insertCSS(`:root{--bg:${nativeTheme.shouldUseDarkColors ? 'rgb(38,38,42)' : 'rgb(244,244,247)'} !important;--card:${nativeTheme.shouldUseDarkColors ? 'rgb(52,52,57)' : 'rgb(255,255,255)'} !important}`);
     popup.setPosition(60, 60); popup.showInactive(); await sleep(500);
     return (await popup.webContents.capturePage()).toDataURL();
   };
   let winPopup = null;
-  for (const theme of ['light', 'dark']) {
-    nativeTheme.themeSource = theme; await sleep(400);
-    const bar = await paint({ mode: 'bar', dark: theme === 'dark', scale: 2, items: barItems });
-    saveUrl(dir, `menubar-${theme}.png`, await call('composeMenubar', { barUrl: bar.url, dark: theme === 'dark', barW: bar.width, barH: bar.height }));
-    const list = await grab('list'); saveUrl(dir, `popup-${theme}.png`, list);
-    if (theme === 'dark') winPopup = list;
-    saveUrl(dir, `settings-${theme}.png`, await grab('settings'));
+  const wall = (url) => call('composeWallpaper', { url });
+  // 블랙 유리(기본) 먼저, 이어서 시스템 라이트·다크
+  const plans = [['glass', 'glass', 'dark'], ['light', 'system', 'light'], ['dark', 'system', 'dark']];
+  for (const [name, theme, os] of plans) {
+    settings.theme = theme; nativeTheme.themeSource = os; await sleep(400);
+    const list = await grab('list');
+    saveUrl(dir, `popup-${name}.png`, await wall(list));
+    if (name === 'glass') winPopup = list;
+    saveUrl(dir, `settings-${name}.png`, await wall(await grab('settings')));
+    if (name !== 'glass') {
+      const bar = await paint({ mode: 'bar', dark: os === 'dark', scale: 2, items: barItems });
+      saveUrl(dir, `menubar-${os}.png`, await call('composeMenubar', { barUrl: bar.url, dark: os === 'dark', barW: bar.width, barH: bar.height }));
+    }
   }
   saveUrl(dir, 'windows-example.png', await call('composeWindows', { popupUrl: winPopup, iconUrl: icon.url }));
   log('스크린샷 저장 완료', dir);
@@ -180,6 +196,7 @@ async function runShots(dir) {
 
 // ── 시작 ──
 // --shot 은 설치된 앱과 겹치지 않게 별도 사용자 폴더를 쓴다(단일 실행 잠금 회피)
+if (process.env.AIUB_USERDATA) app.setPath('userData', process.env.AIUB_USERDATA); // 시험용
 if (process.argv.includes('--shot')) app.setPath('userData', path.join(require('node:os').tmpdir(), 'aiub-shot'));
 if (!app.requestSingleInstanceLock()) app.quit();
 if (IS_MAC) app.dock?.hide();
@@ -197,8 +214,10 @@ app.whenReady().then(async () => {
   ])));
   nativeTheme.on('updated', () => updateTray()); // 다크/라이트 바뀌면 다시 그림
   createPopup();
+  updater = createUpdater({ app, shell, getSettings: () => settings, onChange: (st) => { broadcast(); if (process.env.AIUB_UPDATE_AUTOINSTALL && st.status === 'ready') updater.install(); /* 시험용 */ }, log });
   const si = process.argv.indexOf('--shot');
   refresh().then(() => { if (si > 0) runShots(path.resolve(process.argv[si + 1])).catch((e) => { log('스크린샷 실패', e.message); app.quit(); }); });
   setInterval(refresh, REFRESH_MS);
+  if (si < 0) updater.start(); // 시작 1분 뒤 + 6시간마다 업데이트 확인
   if (process.argv.includes('--exit-after')) setTimeout(() => app.quit(), Number(process.argv[process.argv.indexOf('--exit-after') + 1]) * 1000 || 30000);
 });
