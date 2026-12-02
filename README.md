@@ -3,9 +3,12 @@
 AI 구독의 **주간 남은 사용량**을 맥 메뉴 막대와 윈도우 트레이에 보여 주는 작은 앱입니다.
 *A tiny Electron app that shows your weekly remaining AI quota in the macOS menu bar / Windows tray.*
 
-<!-- 스크린샷 자리 / screenshots: docs/menubar.png, docs/popup.png -->
-![menu bar](docs/menubar.png)
-![popup](docs/popup.png)
+![menu bar](docs/img/menubar-light.png)
+![menu bar dark](docs/img/menubar-dark.png)
+
+<p><img src="docs/img/popup-light.png" width="300"> <img src="docs/img/popup-dark.png" width="300"></p>
+
+📖 **[사용설명서 (한글) / User manual](docs/MANUAL.md)** · [기여하기](CONTRIBUTING.md)
 
 ## 지원 도구 / Supported tools
 
@@ -49,6 +52,7 @@ npm install
 npm test          # 파서 단위 테스트
 npm run probe     # Electron 없이 수집기만 실행해 JSON 출력
 npm start         # 앱 실행
+npm run shot      # 문서용 스크린샷을 docs/img 에 저장(개발용)
 npm run pack      # 맥 앱 폴더 빌드(dist/)
 npm run dist:mac  # dmg   |   npm run dist:win  # exe
 ```
@@ -60,6 +64,5 @@ npm run dist:mac  # dmg   |   npm run dist:win  # exe
 
 - 윈도우는 실제 기기에서 시험하지 못했습니다(트레이 위치·acrylic 효과·`.cmd` 실행).
 - 각 CLI 의 출력 형식이 바뀌면 해당 서비스가 「확인 불가」가 될 수 있습니다.
-- 앱 아이콘은 아직 기본 Electron 아이콘입니다.
 
 MIT License

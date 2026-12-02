@@ -12,7 +12,9 @@
     "probe": "node scripts/probe.js",
     "dist:mac": "electron-builder --mac",
     "dist:win": "electron-builder --win",
-    "pack": "electron-builder --mac --dir"
+    "pack": "electron-builder --mac --dir",
+    "shot": "electron . --shot docs/img",
+    "icon": "electron scripts/make-icon.js && sh scripts/convert-icon.sh"
   },
   "build": {
     "appId": "kr.shala.aiusagebar",
@@ -36,7 +38,8 @@
       "identity": null,
       "extendInfo": {
         "LSUIElement": true
-      }
+      },
+      "icon": "build/icon.icns"
     },
     "win": {
       "target": [
@@ -47,7 +50,8 @@
           ]
         }
       ],
-      "signAndEditExecutable": false
+      "signAndEditExecutable": false,
+      "icon": "build/icon.ico"
     },
     "nsis": {
       "oneClick": true,
@@ -58,6 +62,7 @@
   "devDependencies": {
     "@lobehub/icons-static-svg": "^1.107.0",
     "electron": "^45.6.0",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "png-to-ico": "^3.0.2"
   }
 }

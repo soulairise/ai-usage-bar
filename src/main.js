@@ -141,7 +141,46 @@ ipcMain.on('resize', (_e, h) => {
   if (popup.isVisible()) placePopup();
 });
 
+
+// ── 개발용 --shot <폴더>: 문서용 스크린샷 자동 저장 ──
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const saveUrl = (dir, name, url) => fs.writeFileSync(path.join(dir, name), Buffer.from(url.split(',')[1], 'base64'));
+async function runShots(dir) {
+  fs.mkdirSync(dir, { recursive: true });
+  const shown = items.filter((i) => i.status === 'ok' || i.status === 'unavailable');
+  const barItems = shown.map((i) => ({ logo: i.logo, mono: i.mono, remaining: i.remaining, tone: i.tone }));
+  const worst = shown.filter((i) => i.status === 'ok').sort((a, b) => a.remaining - b.remaining)[0];
+  const w = await ensurePainter();
+  const call = (fn, arg) => w.webContents.executeJavaScript(`window.${fn}(${JSON.stringify(arg)})`);
+  const logos = {}; for (const i of barItems) logos[i.logo] = logoSvg(i.logo);
+  const icon = await paint({ mode: 'icon', dark: true, scale: 1, items: [worst ? { logo: worst.logo, mono: worst.mono, remaining: worst.remaining, tone: worst.tone } : { logo: '', remaining: null, tone: 'gray' }] });
+  saveUrl(dir, 'tray-windows-32.png', icon.url);
+  popup.setOpacity(1);
+  const grab = async (view) => {
+    await popup.webContents.executeJavaScript(`(document.querySelector('#btn-settings').textContent.includes('돌아가기') === ${view === 'list'}) && document.querySelector('#btn-settings').click()`);
+    await sleep(700);
+    // 문서용: 배경이 비치지 않으니(진동 효과는 캡처에 안 잡힘) 불투명 색으로 바꿔 실제 모습에 가깝게
+    await popup.webContents.insertCSS(`:root{--bg:${nativeTheme.shouldUseDarkColors ? 'rgb(38,38,42)' : 'rgb(244,244,247)'} !important;--card:${nativeTheme.shouldUseDarkColors ? 'rgb(52,52,57)' : 'rgb(255,255,255)'} !important}`);
+    popup.setPosition(60, 60); popup.showInactive(); await sleep(500);
+    return (await popup.webContents.capturePage()).toDataURL();
+  };
+  let winPopup = null;
+  for (const theme of ['light', 'dark']) {
+    nativeTheme.themeSource = theme; await sleep(400);
+    const bar = await paint({ mode: 'bar', dark: theme === 'dark', scale: 2, items: barItems });
+    saveUrl(dir, `menubar-${theme}.png`, await call('composeMenubar', { barUrl: bar.url, dark: theme === 'dark', barW: bar.width, barH: bar.height }));
+    const list = await grab('list'); saveUrl(dir, `popup-${theme}.png`, list);
+    if (theme === 'dark') winPopup = list;
+    saveUrl(dir, `settings-${theme}.png`, await grab('settings'));
+  }
+  saveUrl(dir, 'windows-example.png', await call('composeWindows', { popupUrl: winPopup, iconUrl: icon.url }));
+  log('스크린샷 저장 완료', dir);
+  app.quit();
+}
+
 // ── 시작 ──
+// --shot 은 설치된 앱과 겹치지 않게 별도 사용자 폴더를 쓴다(단일 실행 잠금 회피)
+if (process.argv.includes('--shot')) app.setPath('userData', path.join(require('node:os').tmpdir(), 'aiub-shot'));
 if (!app.requestSingleInstanceLock()) app.quit();
 if (IS_MAC) app.dock?.hide();
 app.on('window-all-closed', (e) => e.preventDefault()); // 트레이 앱이라 창이 닫혀도 계속 실행
@@ -158,7 +197,8 @@ app.whenReady().then(async () => {
   ])));
   nativeTheme.on('updated', () => updateTray()); // 다크/라이트 바뀌면 다시 그림
   createPopup();
-  refresh();
+  const si = process.argv.indexOf('--shot');
+  refresh().then(() => { if (si > 0) runShots(path.resolve(process.argv[si + 1])).catch((e) => { log('스크린샷 실패', e.message); app.quit(); }); });
   setInterval(refresh, REFRESH_MS);
   if (process.argv.includes('--exit-after')) setTimeout(() => app.quit(), Number(process.argv[process.argv.indexOf('--exit-after') + 1]) * 1000 || 30000);
 });

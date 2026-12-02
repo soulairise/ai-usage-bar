@@ -21,7 +21,7 @@ function until(iso) {
 }
 const fmtNum = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : String(n));
 const tone = (rem) => (rem == null ? 'gray' : rem >= 80 ? 'blue' : rem >= 50 ? 'green' : rem >= 20 ? 'yellow' : 'red');
-const logo = (i, size) => `<img class="logo ${i.mono ? 'mono' : ''}" ${size ? `style="width:${size}px;height:${size}px"` : ''} src="../../assets/logos/${i.logo}" alt="">`;
+const logo = (i, size) => `<img class="logo ${i.mono ? 'mono' : i.logo === 'kimi.svg' ? 'kimi' : ''}" ${size ? `style="width:${size}px;height:${size}px"` : ''} src="../../assets/logos/${i.logo}" alt="">`;
 
 function ringSvg(rem, t) {
   const r = 24, C = 2 * Math.PI * r, off = C * (1 - (rem ?? 0) / 100);
@@ -47,8 +47,8 @@ function renderSettings() {
   const s = state.settings;
   const rows = state.companies.map((c) => {
     const inst = state.installed[c.id];
-    const mono = c.logo === 'openai.svg' || c.logo === 'opencode.svg';
-    return `<label class="set"><img class="logo ${mono ? 'mono' : ''}" src="../../assets/logos/${c.logo}" alt=""><span class="n">${c.name}${inst ? '' : ' <small>(설치 안 됨 · 숨김)</small>'}</span><input type="checkbox" data-id="${c.id}" ${s.enabled[c.id] === false ? '' : 'checked'}></label>`;
+    const mono = c.logo === 'openai.svg' || c.logo === 'opencode.svg' ? 'mono' : c.logo === 'kimi.svg' ? 'kimi' : '';
+    return `<label class="set"><img class="logo ${mono}" src="../../assets/logos/${c.logo}" alt=""><span class="n">${c.name}${inst ? '' : ' <small>(설치 안 됨 · 숨김)</small>'}</span><input type="checkbox" data-id="${c.id}" ${s.enabled[c.id] === false ? '' : 'checked'}></label>`;
   }).join('');
   $('#settings').innerHTML = `<h3>보여 줄 서비스</h3>${rows}<h3>일반</h3><label class="set"><span class="n">로그인할 때 자동 시작</span><input type="checkbox" id="login" ${s.openAtLogin ? 'checked' : ''}></label>`;
   $('#settings').querySelectorAll('input[data-id]').forEach((el) => el.addEventListener('change', () => api.setEnabled(el.dataset.id, el.checked)));
