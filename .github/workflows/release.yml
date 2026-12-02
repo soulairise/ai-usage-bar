@@ -1,0 +1,34 @@
+# v* 태그를 push 하면 맥(dmg)·윈도우(exe)를 빌드해 GitHub Release 에 올린다.
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install
+      - run: node node_modules/electron/install.js
+      - run: npm test
+      - name: 맥 빌드
+        if: matrix.os == 'macos-latest'
+        run: npx electron-builder --mac --publish never
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+      - name: 윈도우 빌드
+        if: matrix.os == 'windows-latest'
+        run: npx electron-builder --win --publish never
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.dmg
+            dist/*.exe
+          generate_release_notes: true
+        env: { GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }

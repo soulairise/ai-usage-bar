@@ -1,0 +1,63 @@
+{
+  "name": "ai-usage-bar",
+  "productName": "AI Usage Bar",
+  "version": "0.1.0",
+  "description": "AI 구독 주간 남은 사용량을 메뉴 막대·트레이에 보여 주는 앱 / Shows weekly remaining AI quota in the menu bar and tray",
+  "main": "src/main.js",
+  "author": "soulmat",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/",
+    "probe": "node scripts/probe.js",
+    "dist:mac": "electron-builder --mac",
+    "dist:win": "electron-builder --win",
+    "pack": "electron-builder --mac --dir"
+  },
+  "build": {
+    "appId": "kr.shala.aiusagebar",
+    "productName": "AI Usage Bar",
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "category": "public.app-category.utilities",
+      "identity": null,
+      "extendInfo": {
+        "LSUIElement": true
+      }
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false
+    },
+    "artifactName": "AI-Usage-Bar-${version}-${os}-${arch}.${ext}"
+  },
+  "devDependencies": {
+    "@lobehub/icons-static-svg": "^1.107.0",
+    "electron": "^45.6.0",
+    "electron-builder": "^26.18.0"
+  }
+}
