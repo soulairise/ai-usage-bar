@@ -17,6 +17,22 @@ Current week (Fable): 11% used · resets Dec 4 at 4:59pm (Asia/Seoul)`;
   assert.equal(item.tone, 'green');
 });
 
+test('클로드 리셋 시각 — 「at」 없이 쉼표로 나오는 판(윈도우 실측)', () => {
+  const text = `Current session: 5% used · resets Dec 2, 9:10pm (Asia/Seoul)
+Current week (all models): 24% used · resets Dec 5, 11pm (Asia/Seoul)
+Current week (Fable): 0% used · resets Dec 5, 11pm (Asia/Seoul)`;
+  const now = Date.parse('2026-12-02T10:00:00Z'); // 서울 19:00
+  const w = c.parseClaudeUsage(text, now);
+  assert.equal(w.length, 3);
+  assert.equal(w[0].resetsAt, '2026-12-02T12:10:00.000Z');
+  assert.equal(w[1].resetsAt, '2026-12-05T14:00:00.000Z');
+  assert.equal(c.makeItem({ id: 'claude' }, w).resetsAt, '2026-12-05T14:00:00.000Z');
+  // 다른 모양도 그대로 읽는다
+  assert.equal(c.seoulResetIso('Dec 5, 2026, 11pm', now), '2026-12-05T14:00:00.000Z');
+  assert.equal(c.seoulResetIso('Dec 5, 2026 at 11pm', now), '2026-12-05T14:00:00.000Z');
+  assert.equal(c.seoulResetIso('9:10pm', now), '2026-12-02T12:10:00.000Z');
+});
+
 test('코덱스 rate_limits (직접 묻기·세션 기록)', () => {
   const live = c.codexFromLimits({ rateLimits: { primary: { usedPercent: 12, windowDurationMins: 300, resetsAt: 1796200000 }, secondary: { usedPercent: 70, windowDurationMins: 10080, resetsAt: 1796500000 } } });
   assert.equal(live.length, 2);
