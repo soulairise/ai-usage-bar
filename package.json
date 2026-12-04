@@ -1,7 +1,7 @@
 {
   "name": "ai-usage-bar",
   "productName": "AI Usage Bar",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "AI 구독 주간 남은 사용량을 메뉴 막대·트레이에 보여 주는 앱 / Shows weekly remaining AI quota in the menu bar and tray",
   "main": "src/main.js",
   "author": "soulmat",
