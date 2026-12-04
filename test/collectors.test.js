@@ -62,3 +62,9 @@ test('버전 비교·latest-mac.yml 해시 파싱', () => {
   const h = parseYmlHashes('version: 0.1.2\nfiles:\n  - url: AI-Usage-Bar-0.1.2-mac-arm64.zip\n    sha512: AAA==\n    size: 10\n  - url: AI-Usage-Bar-0.1.2-mac-x64.zip\n    sha512: BBB==\n');
   assert.equal(h['AI-Usage-Bar-0.1.2-mac-x64.zip'], 'BBB==');
 });
+
+test('키미 빈 한도·오픈코드 무료 모델 안내', () => {
+  assert.deepEqual(c.kimiWindows({ usages: {}, extraUsage: null }), []);
+  assert.equal(c.opencodeNote('No authenticated integrations\n'), '무료 모델만 사용 · 한도(%) 없음');
+  assert.equal(c.opencodeNote('opencode  api'), '오픈코드는 한도(%)를 알려 주지 않음');
+});

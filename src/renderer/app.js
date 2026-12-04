@@ -28,15 +28,15 @@ function ringSvg(rem, t) {
   return `<div class="ringbox t-${t}"><svg width="58" height="58" viewBox="0 0 56 56"><circle class="track" cx="28" cy="28" r="${r}" fill="none" stroke-width="4"/><circle class="bar" cx="28" cy="28" r="${r}" fill="none" stroke-width="4" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${off}"/></svg><div class="pct">${rem == null ? '–' : `${rem}<sup>%</sup>`}</div></div>`;
 }
 function card(i) {
-  if (i.status === 'unavailable') return `<div class="mini" title="${(i.error || '').replace(/"/g, '')}">${logo(i)}<span class="nm">${i.name}</span><span class="st">확인 불가 · 로그인 확인</span></div>`;
+  if (i.status === 'unavailable') return `<div class="mini" title="${(i.error || '').replace(/"/g, '')}">${logo(i)}<span class="nm">${i.name}</span><span class="st">확인 불가 · ${i.hint || '로그인 확인'}</span></div>`;
   let body;
   if (i.status === 'ok') {
     body = i.windows.map((w) => { const rem = 100 - w.used; return `<div class="win t-${tone(rem)}"><div class="row"><span>${w.label}</span><b>${rem}%</b></div><div class="meter"><div class="fill" style="width:${rem}%"></div></div></div>`; }).join('')
       + `<div class="meta">${until(i.resetsAt)}${i.note ? ` · ${i.note}` : ''} · ${ago(i.checkedAt)}</div>`;
   } else if (i.status === 'stats') {
-    body = `<div class="stats"><div><b>${fmtNum(i.stats.tokens)}</b>토큰</div><div><b>${i.stats.sessions}</b>세션</div><div><b>$${i.stats.cost.toFixed(2)}</b>비용</div></div><div class="meta">최근 7일 · 한도(%) 확인 불가</div>`;
+    body = `<div class="stats"><div><b>${fmtNum(i.stats.tokens)}</b>토큰</div><div><b>${i.stats.sessions}</b>세션</div><div><b>$${i.stats.cost.toFixed(2)}</b>비용</div></div><div class="meta">최근 7일 · ${i.note || '한도(%) 확인 불가'}</div>`;
   } else {
-    body = `<div class="meta">확인 불가 — ${i.error || '이유를 알 수 없어요'}<br>도구에 로그인돼 있는지 확인해 주세요 · ${ago(i.checkedAt)}</div>`;
+    body = `<div class="meta">확인 불가 — ${i.error || '이유를 알 수 없어요'}<br>${i.hint ? '키미 웹사이트에서 구독 요금제를 확인해 주세요' : '도구에 로그인돼 있는지 확인해 주세요'} · ${ago(i.checkedAt)}</div>`;
   }
   const left = i.status === 'stats'
     ? `<div class="ringbox" style="display:grid;place-items:center">${logo(i, 30)}</div>`

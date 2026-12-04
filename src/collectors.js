@@ -219,10 +219,15 @@ async function kimiRun(bin) {
       tok = (/Token:\s+(\S{16,})/.exec(text) || [])[1] || null; // 이 로컬 서버 전용 일회 토큰(계정 비밀 아님)
     }
     if (!tok) throw new Error('kimi web 이 준비되지 않음');
-    const res = await fetch(`http://127.0.0.1:${port}/api/v1/oauth/usage`, { headers: { authorization: `Bearer ${tok}` }, signal: AbortSignal.timeout(20000) });
+    // 요청한 포트가 차 있으면 kimi web 이 다른 포트로 뜬다 → 출력된 Local 주소의 포트를 쓴다
+    const realPort = (/Local:\s+http:\/\/127\.0\.0\.1:(\d+)/.exec(text) || [])[1] || port;
+    const res = await fetch(`http://127.0.0.1:${realPort}/api/v1/oauth/usage`, { headers: { authorization: `Bearer ${tok}` }, signal: AbortSignal.timeout(20000) });
     const j = await res.json();
     if (j?.data?.kind !== 'ok') throw new Error(`키미 사용량 응답: ${j?.data?.message || res.status}`);
-    return kimiWindows(j.data.quota);
+    const w = kimiWindows(j.data.quota);
+    // 로그인은 됐는데 키미 서버가 한도 칸을 빈 채({})로 보냄 = 「Kimi for Coding」 구독(요금제)이 없거나 끝난 계정
+    if (!w.length) throw Object.assign(new Error('키미 서버가 한도 정보를 비워 보냄(구독 요금제가 없거나 끝남)'), { hint: '구독 요금제 확인' });
+    return w;
   } finally {
     if (IS_WIN) { try { spawn('taskkill', ['/pid', String(p.pid), '/T', '/F'], { windowsHide: true }); } catch { /* 이미 끝 */ } }
     else { p.kill('SIGTERM'); setTimeout(() => { try { p.kill('SIGKILL'); } catch { /* 이미 끝 */ } }, 3000).unref(); }
@@ -263,6 +268,12 @@ function opencodeStats(text) {
   return { sessions: j.sessions || 0, steps: j.steps || 0, tokens, cost: j.cost || 0 };
 }
 
+// `opencode auth list` 글 → 한도가 없는 까닭 한 줄
+function opencodeNote(authText) {
+  if (/no authenticated integrations/i.test(authText || '')) return '무료 모델만 사용 · 한도(%) 없음';
+  return '오픈코드는 한도(%)를 알려 주지 않음';
+}
+
 // ── 회사 목록과 수집 ───────────────────────────────────────────
 const COMPANIES = [
   { id: 'claude', name: '클로드', short: 'Claude', bin: 'claude', logo: 'claude.svg', mono: false },
@@ -297,8 +308,11 @@ const RUNNERS = {
   async opencode(bin, c) {
     const out = await run(bin, ['stats', '--standalone', '--json', '--days', '7'], { timeoutMs: 60000 });
     const s = opencodeStats(out);
+    // 오픈코드는 한도(%)를 알려 주는 명령이 없다. 로그인한 유료 공급자가 없으면 무료 모델만 쓰는 것 → 한도 자체가 없음
+    let auth = ''; try { auth = await run(bin, ['auth', 'list', '--standalone'], { timeoutMs: 30000 }); } catch { /* 몰라도 통계는 보여 줌 */ }
+    const note = opencodeNote(auth);
     // 한도(%)가 없는 도구: 링 대신 숫자만 보여 준다(status 'stats')
-    return { ...metaOf(c), status: 'stats', windows: [], remaining: null, tone: 'gray', stats: s, checkedAt: new Date().toISOString() };
+    return { ...metaOf(c), status: 'stats', windows: [], remaining: null, tone: 'gray', stats: s, note, checkedAt: new Date().toISOString() };
   },
 };
 
@@ -331,7 +345,7 @@ async function collectAll({ enabled = {}, only = null, log = () => {} } = {}) {
       if (!bin) { log(`${c.id}: 설치 안 됨 → 숨김`); continue; }
       found[c.id] = { c, bin };
     }
-    const fail = (c, e) => ({ ...metaOf(c), status: 'unavailable', windows: [], remaining: null, tone: 'gray', error: String(e.message || e).slice(0, 160), checkedAt: new Date().toISOString() });
+    const fail = (c, e) => ({ ...metaOf(c), status: 'unavailable', windows: [], remaining: null, tone: 'gray', error: String(e.message || e).slice(0, 160), ...(e.hint ? { hint: e.hint } : {}), checkedAt: new Date().toISOString() });
     const results = {};
     const agyWanted = ['gemini', 'agyclaude'].filter((id) => found[id]).map((id) => found[id].c);
     if (agyWanted.length) {
@@ -353,5 +367,5 @@ async function collectAll({ enabled = {}, only = null, log = () => {} } = {}) {
 
 module.exports = {
   COMPANIES, buildPath, findBin, run, tone, pickTightest, makeItem, mkWin,
-  seoulResetIso, parseClaudeUsage, codexFromLimits, codexFromSessionRateLimits, codexFromSessions, kimiWindows, agyGroups, opencodeStats, collectAll,
+  seoulResetIso, parseClaudeUsage, codexFromLimits, codexFromSessionRateLimits, codexFromSessions, kimiWindows, agyGroups, opencodeStats, opencodeNote, collectAll,
 };
