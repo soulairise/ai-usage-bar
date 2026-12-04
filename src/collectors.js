@@ -94,9 +94,10 @@ function makeItem(meta, windows, extra = {}) {
 
 // ── 클로드: `claude -p /usage` ─────────────────────────────────
 const MON = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
-// "Nov 19 at 7:29pm" / "7:29pm" (Asia/Seoul) → ISO. 지난 날짜면 다음 해(또는 다음 날)로
+// "Nov 19 at 7:29pm" / "Dec 5, 11pm" / "7:29pm" (Asia/Seoul) → ISO. 지난 날짜면 다음 해(또는 다음 날)로
+// 클로드 CLI 판에 따라 날짜와 시각 사이가 「 at 」 또는 「, 」 로 나온다.
 function seoulResetIso(text, now = Date.now()) {
-  const m = /^(?:([A-Z][a-z]{2})\s+(\d{1,2})(?:,?\s+(\d{4}))?\s+at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)$/i.exec(String(text || '').trim());
+  const m = /^(?:([A-Z][a-z]{2})\s+(\d{1,2})(?:,?\s+(\d{4}))?(?:\s+at|,)?\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)$/i.exec(String(text || '').trim());
   if (!m) return null;
   let h = Number(m[4]) % 12; if (/pm/i.test(m[6])) h += 12;
   const k = new Date(now + 9 * 3600e3);
